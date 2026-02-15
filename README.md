@@ -46,3 +46,43 @@
 ```bash
 npm install
 npm run dev
+
+
+
+Additional Improvements (Implemented in improvements Branch)
+
+In a separate branch named improvements, I implemented the items listed above under “What I would add with one extra day”, along with additional refinements.
+
+The following enhancements were added:
+
+Targeted unit tests (Vitest)
+
+Status threshold validation
+
+Trend normalization behavior
+
+Deterministic and non-duplicated recommendation generation
+
+Accessibility enhancements
+
+Semantic <dl> structure for metrics
+
+Screen-reader friendly trend description
+
+Improved keyboard focus visibility
+
+Theming support
+
+Optional theme prop (light / dark) without affecting default behavior
+
+Skeleton loading state
+
+Optional isLoading prop to simulate async dashboard scenarios
+
+UI polish and micro-interactions
+
+Subtle hover lift with depth (scale + shadow)
+
+Header truncation to prevent layout breaks and ensure consistent card heights
+
+These improvements were implemented without altering the original default design or structure, keeping the component backward-compatible while demonstrating how it would evolve in a production environment.

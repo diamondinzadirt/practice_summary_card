@@ -12,4 +12,6 @@ export type PracticeSummary = {
 
 export type PracticeSummaryCardProps = {
   practice: PracticeSummary;
+  theme?: "light" | "dark";
+  isLoading?: boolean;
 };

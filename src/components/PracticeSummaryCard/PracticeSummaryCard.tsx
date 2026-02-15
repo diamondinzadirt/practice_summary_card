@@ -1,16 +1,9 @@
 import type { PracticeSummary, PracticeSummaryCardProps } from "./types";
-
-type StatusTone = "high" | "risk" | "stable";
+import { getRecommendations, getStatusFromConversion, normalizeTrend, type StatusTone } from "./utils";
 
 const formatNumber = (value: number): string => value.toLocaleString("en-US");
 
 const formatPercent = (value?: number): string => (value !== undefined ? `${value.toFixed(1)}%` : "—");
-
-const getStatusFromConversion = (conversionRate: number): { label: string; tone: StatusTone } => {
-  if (conversionRate >= 20) return { label: "High Performer", tone: "high" };
-  if (conversionRate < 10) return { label: "At Risk", tone: "risk" };
-  return { label: "Stable", tone: "stable" };
-};
 
 const StatusBadge = ({ status }: { status: ReturnType<typeof getStatusFromConversion> }) => {
   const toneClasses: Record<StatusTone, string> = {
@@ -37,27 +30,19 @@ const StatusBadge = ({ status }: { status: ReturnType<typeof getStatusFromConver
 
 const MetricItem = ({ label, value }: { label: string; value: string }) => (
   <div className="space-y-1">
-    <p className="text-[11px] font-medium uppercase leading-4 tracking-wide text-slate-500 break-words">{label}</p>
-    <p className="text-xl font-semibold leading-7 text-slate-900">{value}</p>
+    <dt className="text-[11px] font-medium uppercase leading-4 tracking-wide text-slate-500 break-words">{label}</dt>
+    <dd className="text-xl font-semibold leading-7 text-slate-900">{value}</dd>
   </div>
 );
 
 const TrendBars = ({ trend }: { trend: PracticeSummary["monthlyTrend"] }) => {
-  const trendValues = [...trend].slice(0, 6);
-  while (trendValues.length < 6) {
-    trendValues.push(0);
-  }
-
-  const normalized = trendValues;
-  const maxValue = Math.max(...normalized);
-  const heights =
-    maxValue > 0
-      ? normalized.map((value) => Math.max(6, (value / maxValue) * 48))
-      : normalized.map(() => 8);
+  const { heights, normalized } = normalizeTrend(trend);
+  const trendSummary = `Trend values: ${normalized.map((value) => value.toLocaleString("en-US")).join(", ")}`;
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" role="group" aria-label="6 month trend chart">
       <p className="text-sm font-semibold text-slate-800">Last 6 months</p>
+      <p className="sr-only">{trendSummary}</p>
       <div className="flex justify-center rounded-md bg-slate-50 p-3">
         <div className="flex items-end gap-2">
           {heights.map((height, index) => (
@@ -75,68 +60,63 @@ const TrendBars = ({ trend }: { trend: PracticeSummary["monthlyTrend"] }) => {
   );
 };
 
-const getRecommendations = (practice: PracticeSummary): string[] => {
-  const { conversionRate, newPatientsThisMonth, appointmentRequests, showRate, id } = practice;
-
-  const library = {
-    conversion: [
-      "Improve conversion by tightening follow-ups and reducing friction in the booking flow.",
-      "Add a ‘call back in 5 minutes’ option to capture high-intent leads faster.",
-    ],
-    optimization: ["A/B test your landing page headline and CTA to lift request-to-book rate."],
-    showRate: [
-      "Reduce no-shows with SMS/email reminders and one-tap rescheduling.",
-      "Confirm appointments 24 hours prior and offer same-day waitlist fill-ins.",
-    ],
-    growth: [
-      "Shift budget toward your best-performing channel and pause low-ROI campaigns.",
-      "Respond to new requests within 5 minutes during peak hours to increase bookings.",
-      "Track missed calls and add overflow routing during busy windows.",
-    ],
+const PracticeSummaryCard = ({ practice, theme = "light", isLoading = false }: PracticeSummaryCardProps) => {
+  const themeClasses = {
+    light: "bg-white text-slate-900 border-slate-200",
+    dark: "bg-slate-900 text-white border-slate-700",
   };
+  const hoverBorderClass = theme === "dark" ? "hover:border-slate-600" : "hover:border-slate-300";
+  const ringOffsetClass = theme === "dark" ? "focus-visible:ring-offset-slate-900" : "focus-visible:ring-offset-white";
 
-  const seed = Array.from(id).reduce((acc, char) => acc + char.charCodeAt(0), 0);
-  const pick = (items: string[], offset: number) => items[(seed + offset) % items.length];
+  if (isLoading) {
+    return (
+      <article
+        aria-label="Practice summary loading"
+        className={`flex h-full flex-col gap-4 rounded-xl border ${themeClasses[theme]} p-5 shadow-sm transition duration-200 ${hoverBorderClass} hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 ${ringOffsetClass}`}
+        tabIndex={0}
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <div className="h-6 w-40 rounded-md bg-slate-200 animate-pulse" />
+            <div className="h-4 w-28 rounded-md bg-slate-200 animate-pulse" />
+          </div>
+          <div className="h-7 w-28 rounded-full bg-slate-200 animate-pulse" />
+        </div>
 
-  const hasLowConversion = conversionRate < 10;
-  const hasMidConversion = conversionRate >= 10 && conversionRate < 20;
-  const showRateLow = appointmentRequests > 0 && newPatientsThisMonth / appointmentRequests < 0.35;
-  const showRateFlag = showRateLow || (showRate !== undefined && showRate < 75);
+        <dl className="grid grid-cols-2 gap-5 md:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div key={index} className="h-6 w-16 rounded-md bg-slate-200 animate-pulse" />
+          ))}
+        </dl>
 
-  const categories: Array<keyof typeof library> = [];
-  if (hasLowConversion) categories.push("conversion");
-  else if (hasMidConversion) categories.push("optimization");
-  if (showRateFlag) categories.push("showRate");
-  if (categories.length === 0) categories.push("growth");
+        <div className="space-y-2">
+          <div className="h-4 w-24 rounded-md bg-slate-200 animate-pulse" />
+          <div className="h-16 w-full rounded-md bg-slate-200 animate-pulse" />
+        </div>
 
-  const fallbackOrder: Array<keyof typeof library> = ["growth", "optimization", "conversion", "showRate"];
-  for (const cat of fallbackOrder) {
-    if (categories.length >= 2) break;
-    if (!categories.includes(cat)) categories.push(cat);
+        <div className="space-y-2">
+          <div className="h-4 w-28 rounded-md bg-slate-200 animate-pulse" />
+          <ul className="space-y-2">
+            <li className="h-4 w-3/4 rounded-md bg-slate-200 animate-pulse" />
+            <li className="h-4 w-2/3 rounded-md bg-slate-200 animate-pulse" />
+          </ul>
+        </div>
+      </article>
+    );
   }
 
-  const firstCategory = categories[0];
-  const secondCategory = categories[1];
-
-  const first = pick(library[firstCategory], 0);
-  const second = pick(library[secondCategory], 1);
-
-  return [first, second];
-};
-
-const PracticeSummaryCard = ({ practice }: PracticeSummaryCardProps) => {
   const status = getStatusFromConversion(practice.conversionRate);
   const recommendations = getRecommendations(practice);
 
   return (
     <article
       aria-label={`Practice summary for ${practice.name}`}
-      className="flex h-full flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 text-slate-900 shadow-sm transition duration-200 hover:border-slate-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white"
+      className={`flex h-full flex-col gap-4 rounded-xl border ${themeClasses[theme]} p-5 shadow-md transition transition-transform duration-150 ease-out will-change-transform ${hoverBorderClass} hover:shadow-xl hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 ${ringOffsetClass}`}
       tabIndex={0}
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <h2 className="text-xl font-semibold leading-tight text-slate-900">{practice.name}</h2>
+          <h2 className="text-xl font-semibold leading-tight text-slate-900 whitespace-nowrap overflow-hidden text-ellipsis">{practice.name}</h2>
           <p className="text-sm text-slate-600">
             {practice.city}, {practice.country}
           </p>
@@ -144,18 +124,18 @@ const PracticeSummaryCard = ({ practice }: PracticeSummaryCardProps) => {
         <StatusBadge status={status} />
       </div>
 
-      <div className="grid grid-cols-2 gap-5 md:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-5 md:grid-cols-4">
         <MetricItem label="New patients" value={formatNumber(practice.newPatientsThisMonth)} />
         <MetricItem label="Requests" value={formatNumber(practice.appointmentRequests)} />
         <MetricItem label="Conv. rate" value={formatPercent(practice.conversionRate)} />
         <MetricItem label="Show rate" value={formatPercent(practice.showRate)} />
-      </div>
+      </dl>
 
       <TrendBars trend={practice.monthlyTrend} />
 
       <div className="space-y-2">
         <p className="text-sm font-semibold text-slate-900">Recommendations</p>
-        <ul className="space-y-2 text-sm text-slate-700">
+        <ul className="space-y-2 text-sm text-slate-700" role="list" aria-label="Recommendations">
           {recommendations.map((rec, index) => (
             <li key={index} className="flex gap-2">
               <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden />
